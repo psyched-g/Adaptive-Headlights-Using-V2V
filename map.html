@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>V2V Live Tracking</title>
+
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+    <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+    <style>
+        #map { height: 90vh; }
+        #info { padding: 10px; font-size: 18px; }
+    </style>
+</head>
+
+<body>
+
+<h2>🚗 V2V Tracking Dashboard</h2>
+<div id="info">Waiting for data...</div>
+<div id="map"></div>
+
+<script>
+var map = L.map('map').setView([12.9716, 77.5946], 15);
+
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap'
+}).addTo(map);
+
+// 🔵 OwnTracks
+var egoMarker = L.marker([12.9716, 77.5946]).addTo(map);
+
+// 🔴 LoRa node
+var remoteMarker = L.marker([12.9716, 77.5946], {
+    icon: new L.Icon({
+        iconUrl: 'https://maps.google.com/mapfiles/ms/icons/red-dot.png',
+        iconSize: [32,32],
+        iconAnchor: [16,32]
+    })
+}).addTo(map);
+
+// 🟢 Connection line
+var line = L.polyline([[12.9716,77.5946],[12.9716,77.5946]], {
+    color: 'green'
+}).addTo(map);
+
+// 🔄 Update loop
+async function update() {
+    try {
+        let res = await fetch('/data');
+        let d = await res.json();
+
+        let egoLat = d.own_lat;
+        let egoLon = d.own_lon;
+        let remoteLat = d.lora_lat;
+        let remoteLon = d.lora_lon;
+        let rssi = d.rssi;
+
+        // Update markers
+        egoMarker.setLatLng([egoLat, egoLon]);
+        remoteMarker.setLatLng([remoteLat, remoteLon]);
+
+        // Update popup
+        remoteMarker.bindPopup("📡 RSSI: " + rssi + " dBm");
+
+        // Update line
+        line.setLatLngs([
+            [egoLat, egoLon],
+            [remoteLat, remoteLon]
+        ]);
+
+        // Update info panel
+        document.getElementById("info").innerText =
+            "📱 OwnTracks: (" + egoLat.toFixed(5) + ", " + egoLon.toFixed(5) + ")" +
+            " | 📡 LoRa: (" + remoteLat.toFixed(5) + ", " + remoteLon.toFixed(5) + ")" +
+            " | RSSI: " + rssi + " dBm";
+
+        // Center map
+        let centerLat = (egoLat + remoteLat) / 2;
+        let centerLon = (egoLon + remoteLon) / 2;
+
+        map.setView([centerLat, centerLon]);
+
+    } catch (e) {
+        console.log("Error:", e);
+    }
+}
+
+// ⏱️ Update every 1 second
+setInterval(update, 1000);
+</script>
+
+</body>
+</html>
